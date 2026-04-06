@@ -1,0 +1,676 @@
+<!DOCTYPE html><html><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>Go Print</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.11.1/firebase-app-compat.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/10.11.1/firebase-firestore-compat.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--accent:#6c5ce7;--bg:#1d2125;--surface:#22272b;--surface2:#282e33;--border:#2c333a;--text:#b6c2cf;--text2:#596773;--text3:#3a424a}
+body{font-family:system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;padding-bottom:60px}
+@media(min-width:768px){body{padding-bottom:0}}
+
+/* HEADER */
+.hdr{background:var(--bg);border-bottom:1px solid var(--border);padding:10px 16px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:30}
+.logo{font-size:15px;font-weight:700;color:#fff;display:flex;align-items:center;gap:8px}
+.logo-icon{width:30px;height:30px;background:var(--accent);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;letter-spacing:-.5px}
+.hdr-actions{display:flex;align-items:center;gap:6px}
+.icon-btn{background:transparent;border:none;cursor:pointer;color:var(--text2);padding:7px;border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative}
+.icon-btn:hover{background:var(--surface);color:#fff}
+.icon-btn svg{width:20px;height:20px}
+.back-btn{font-size:12px;font-weight:500;color:var(--text2);cursor:pointer;padding:6px 12px;border-radius:7px;border:1px solid var(--border);background:transparent;display:none;align-items:center;gap:5px;white-space:nowrap}
+.back-btn:hover{background:var(--surface);color:#fff}
+.badge-dot{position:absolute;top:4px;right:4px;width:8px;height:8px;background:#e24b4a;border-radius:50%;display:none}
+.badge-dot.show{display:block}
+
+/* BOTTOM NAV */
+.bnav{position:fixed;bottom:0;left:0;right:0;background:#161b1f;border-top:1px solid var(--border);display:flex;z-index:30;padding-bottom:env(safe-area-inset-bottom)}
+.bnav-item{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 4px;cursor:pointer;gap:3px;border:none;background:transparent;color:var(--text2);font-size:10px}
+.bnav-item.active{color:var(--accent)}
+.bnav-item svg{width:20px;height:20px}
+@media(min-width:768px){.bnav{display:none}}
+.tnav{display:none;background:#161b1f;border-bottom:1px solid var(--border);padding:0 20px}
+@media(min-width:768px){.tnav{display:flex}}
+.tnav-item{padding:11px 14px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;border-bottom:2px solid transparent;display:flex;align-items:center;gap:6px}
+.tnav-item.active{color:#fff;border-bottom-color:var(--accent)}
+.tnav-item svg{width:15px;height:15px}
+
+/* SCREENS */
+.screen{display:none;padding:16px}
+.screen.active{display:block}
+
+/* BOARDS */
+.sec-title{font-size:11px;font-weight:700;color:var(--text2);letter-spacing:.6px;text-transform:uppercase;margin-bottom:12px}
+.boards-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:10px}
+@media(min-width:480px){.boards-grid{grid-template-columns:repeat(auto-fill,minmax(175px,1fr))}}
+.board-card{height:88px;border-radius:10px;cursor:pointer;position:relative;overflow:hidden;transition:.15s;border:1px solid rgba(255,255,255,.07)}
+.board-card:active{transform:scale(.97)}
+@media(min-width:768px){.board-card:hover{opacity:.85;transform:translateY(-2px)}}
+.board-card-name{position:absolute;bottom:0;left:0;right:0;padding:8px 10px;font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.5);background:linear-gradient(transparent,rgba(0,0,0,.45))}
+.board-del{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:5px;background:rgba(0,0,0,.45);border:none;color:#fff;font-size:11px;cursor:pointer;display:none;align-items:center;justify-content:center}
+.board-card:hover .board-del{display:flex}
+/* Pending badge on board card */
+.board-badge{position:absolute;top:6px;left:6px;background:#e24b4a;color:#fff;font-size:10px;font-weight:700;border-radius:99px;padding:2px 7px;display:none}
+.board-badge.show{display:block}
+.board-add{height:88px;border-radius:10px;background:var(--surface);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:12px;color:var(--text2);border:1.5px dashed var(--text3);transition:.15s}
+.board-add:hover,.board-add:active{background:var(--surface2);color:var(--text)}
+
+/* BOARD VIEW */
+#screen-board{display:none;padding:12px 12px 0}
+.board-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap}
+.board-title-txt{font-size:15px;font-weight:700;color:#fff;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.board-hdr-right{display:flex;align-items:center;gap:8px}
+.stats{display:flex;gap:6px}
+.stat{background:var(--surface);border:1px solid var(--border);border-radius:7px;padding:5px 10px;text-align:center}
+.stat-n{font-size:14px;font-weight:700;color:#fff}
+.stat-l{font-size:9px;color:#444}
+.sync{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.sdot{width:6px;height:6px;border-radius:50%;background:#1d9e75}
+.sdot.s{background:#ef9f27}.sdot.e{background:#e24b4a}
+.add-task-btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.add-task-btn svg{width:16px;height:16px}
+.progress-wrap{margin-bottom:10px}
+.progress-label{font-size:10px;color:#444;margin-bottom:4px;display:flex;justify-content:space-between}
+.progress-bg{background:var(--surface);border-radius:99px;height:3px}
+.progress-bar{height:100%;border-radius:99px;background:var(--accent);transition:width .4s}
+.cols-wrap{display:flex;gap:10px;overflow-x:auto;padding-bottom:80px;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch}
+@media(min-width:768px){.cols-wrap{display:grid;grid-template-columns:repeat(4,1fr);overflow-x:visible;padding-bottom:20px}}
+.col{min-width:265px;scroll-snap-align:start;border-radius:12px;overflow:hidden;flex-shrink:0}
+@media(min-width:768px){.col{min-width:0}}
+.col-head{padding:10px 12px 8px;display:flex;align-items:center;justify-content:space-between}
+.c0 .col-head{background:#1c1b24}.c1 .col-head{background:#1a1f28}.c2 .col-head{background:#1e1a14}.c3 .col-head{background:#151e1a}
+.col-body{padding:0 7px 7px;min-height:60px}
+.c0 .col-body{background:#16151e}.c1 .col-body{background:#141820}.c2 .col-body{background:#1a1710}.c3 .col-body{background:#111a16}
+.col-name{font-size:10px;font-weight:700;letter-spacing:.6px}
+.c0 .col-name{color:#a89af0}.c1 .col-name{color:#67b3f4}.c2 .col-name{color:#ef9f27}.c3 .col-name{color:#5dcaa5}
+.cdot{width:6px;height:6px;border-radius:50%;margin-right:6px;display:inline-block}
+.d0{background:#6c5ce7}.d1{background:#378add}.d2{background:#ef9f27}.d3{background:#1d9e75}
+.cnt{font-size:10px;font-weight:700;padding:2px 7px;border-radius:99px}
+.c0 .cnt{background:#2a2540;color:#a89af0}.c1 .cnt{background:#1a2840;color:#67b3f4}.c2 .cnt{background:#2a2010;color:#ef9f27}.c3 .cnt{background:#152a20;color:#5dcaa5}
+
+/* CARDS */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px;margin:7px 0 0}
+.card:active{border-color:#3a424a}
+@media(min-width:768px){.card:hover{border-color:#3a424a}}
+.pbar{height:3px;border-radius:99px;margin-bottom:8px}
+.prio-alta .pbar{background:#e24b4a}.prio-media .pbar{background:#ef9f27}.prio-baixa .pbar{background:#639922}
+.card-title{font-size:12px;font-weight:500;color:var(--text);line-height:1.4;margin-bottom:8px}
+.thumb{margin-bottom:8px;border-radius:7px;overflow:hidden;background:#1a1f24;border:1px solid var(--border);height:72px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative}
+.thumb img{width:100%;height:72px;object-fit:cover;display:block}
+.thumb-empty{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--text3);font-size:10px}
+.thumb-empty svg{width:18px;height:18px;opacity:.4}
+.thumb-upload-btn{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.0);cursor:pointer;transition:.2s}
+.thumb-upload-btn:hover{background:rgba(0,0,0,.5)}
+.thumb-upload-btn span{display:none;color:#fff;font-size:11px;font-weight:600;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:5px}
+.thumb-upload-btn:hover span{display:block}
+.card-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:8px}
+.bprio{font-size:9px;font-weight:700;padding:2px 6px;border-radius:99px}
+.prio-alta .bprio{background:#2d1515;color:#f09595}.prio-media .bprio{background:#2a1e0a;color:#fac775}.prio-baixa .bprio{background:#1a2a0f;color:#97c459}
+.btag{font-size:9px;padding:2px 6px;border-radius:99px;background:var(--bg);color:var(--text2);border:1px solid var(--border)}
+.av{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;margin-left:auto}
+
+/* CARD ACTION BUTTONS — clear icons */
+.card-acts{display:flex;gap:5px;border-top:1px solid var(--border);padding-top:8px}
+.ca{flex:1;padding:6px 4px;border-radius:7px;border:1px solid var(--border);background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:500;color:var(--text2);transition:.15s;white-space:nowrap}
+.ca:hover,.ca:active{background:var(--surface2);color:#fff;border-color:#3a424a}
+.ca svg{width:13px;height:13px;flex-shrink:0}
+.ca-print{color:#67b3f4;border-color:#1a3050}
+.ca-print:hover,.ca-print:active{background:#0f1f2e;color:#85b7eb;border-color:#1a3050}
+.ca-fwd{color:#5dcaa5;border-color:#152a20}
+.ca-fwd:hover,.ca-fwd:active{background:#0d2018;color:#5dcaa5;border-color:#1d9e75}
+.ca-back{color:#a89af0;border-color:#2a2540}
+.ca-back:hover,.ca-back:active{background:#1c1b24;color:#a89af0}
+.ca-del{color:#596773}
+.ca-del:hover,.ca-del:active{background:#2a1515;color:#f09595;border-color:#4a2222}
+.empty{text-align:center;padding:20px 0;font-size:11px;color:var(--text3)}
+
+/* TEAM */
+.team-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.member-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;gap:12px}
+.member-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;flex-shrink:0}
+.member-info{flex:1;min-width:0}
+.member-name{font-size:13px;font-weight:600;color:#ddd}
+.member-role{font-size:11px;color:var(--text2);margin-top:2px}
+.member-del{background:transparent;border:none;color:var(--text2);cursor:pointer;padding:6px;border-radius:6px}
+.member-del:hover{color:#f09595;background:#2a1515}
+.add-btn-outline{width:100%;padding:11px;border-radius:10px;background:var(--surface);border:1.5px dashed var(--text3);color:var(--text2);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+.add-btn-outline:hover{background:var(--surface2);color:var(--text)}
+
+/* NOTIFICATIONS */
+.notif-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px}
+.notif-card-title{font-size:13px;font-weight:600;color:#ddd;margin-bottom:4px}
+.notif-card-sub{font-size:11px;color:var(--text2);margin-bottom:12px;line-height:1.5}
+.toggle-row{display:flex;align-items:center;justify-content:space-between}
+.toggle-sw{width:42px;height:24px;background:var(--text3);border-radius:99px;cursor:pointer;position:relative;transition:.2s;border:none;flex-shrink:0}
+.toggle-sw.on{background:var(--accent)}
+.toggle-knob{width:18px;height:18px;background:#fff;border-radius:50%;position:absolute;top:3px;left:3px;transition:.2s}
+.toggle-sw.on .toggle-knob{transform:translateX(18px)}
+.pwa-tip{background:#1a2840;border:1px solid #1a3050;border-radius:9px;padding:12px;margin-top:10px;font-size:11px;color:#67b3f4;line-height:1.6;display:none}
+.pwa-tip.show{display:block}
+.notif-list{display:flex;flex-direction:column;gap:6px}
+.notif-item{background:var(--surface);border:1px solid var(--border);border-radius:9px;padding:10px 12px;display:flex;gap:10px;align-items:flex-start}
+.ndot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px}
+.ntext{font-size:12px;color:var(--text);line-height:1.4}
+.ntime{font-size:10px;color:var(--text3);margin-top:2px}
+.no-notifs{text-align:center;padding:30px;font-size:12px;color:var(--text3)}
+
+/* MODALS */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:50;align-items:flex-end;justify-content:center}
+@media(min-width:768px){.overlay{align-items:center}}
+.overlay.open{display:flex}
+.modal{background:var(--surface2);border:1px solid var(--border);border-radius:16px 16px 0 0;padding:20px;width:100%;max-height:92vh;overflow-y:auto}
+@media(min-width:768px){.modal{border-radius:14px;width:340px}}
+.mhandle{width:36px;height:4px;background:var(--text3);border-radius:99px;margin:0 auto 16px}
+@media(min-width:768px){.mhandle{display:none}}
+.modal h3{font-size:14px;font-weight:600;color:#fff;margin-bottom:16px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:10px;color:#555;margin-bottom:4px;letter-spacing:.5px;text-transform:uppercase}
+.field input,.field select{width:100%;font-size:14px;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:#ddd;outline:none}
+.field input:focus,.field select:focus{border-color:var(--accent)}
+.cpick{display:flex;gap:8px;flex-wrap:wrap}
+.copt{width:30px;height:30px;border-radius:7px;cursor:pointer;border:2px solid transparent}
+.copt.sel{border-color:#fff}
+.mbtns{display:flex;gap:8px;margin-top:14px}
+.m-cancel{flex:1;padding:10px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--text2);font-size:13px;cursor:pointer}
+.m-add{flex:2;padding:10px;border-radius:8px;border:none;background:var(--accent);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+
+/* IMAGE VIEWER */
+.img-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.95);z-index:100;flex-direction:column;align-items:center;justify-content:center;cursor:pointer}
+.img-overlay.open{display:flex}
+.img-overlay img{max-width:95vw;max-height:80vh;border-radius:8px;cursor:default}
+.img-toolbar{display:flex;gap:10px;margin-top:14px}
+.img-tool-btn{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:8px 16px;color:var(--text);font-size:12px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:6px}
+.img-tool-btn:hover{background:#3a424a;color:#fff}
+.img-tool-btn svg{width:14px;height:14px}
+.copy-hint{font-size:11px;color:var(--text3);margin-top:8px}
+
+input[type=file]{display:none}
+.spinner{width:26px;height:26px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loader{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:60px}
+.toast{position:fixed;bottom:72px;left:50%;transform:translateX(-50%);background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:9px 16px;font-size:12px;color:var(--text);z-index:200;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:90vw;text-align:center}
+@media(min-width:768px){.toast{bottom:20px}}
+.toast.show{opacity:1}
+.err{color:#f09595;font-size:12px;text-align:center}
+</style></head><body>
+
+<div class="hdr">
+  <div class="logo"><div class="logo-icon">GP</div><span>Go Print</span></div>
+  <div class="hdr-actions">
+    <button class="back-btn" id="back-btn" onclick="goHome()">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15,18 9,12 15,6"/></svg>
+      Quadros
+    </button>
+    <button class="icon-btn" onclick="goTab('notifs')" title="Notificações">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+      <div class="badge-dot" id="notif-badge"></div>
+    </button>
+  </div>
+</div>
+
+<div class="tnav">
+  <div class="tnav-item active" id="tnav-boards" onclick="goTab('boards')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Quadros
+  </div>
+  <div class="tnav-item" id="tnav-team" onclick="goTab('team')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Equipe
+  </div>
+  <div class="tnav-item" id="tnav-notifs" onclick="goTab('notifs')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alertas
+  </div>
+</div>
+
+<!-- SCREENS -->
+<div class="screen active" id="screen-boards">
+  <div class="loader" id="home-loader"><div class="spinner"></div><span style="font-size:12px;color:#555">Conectando...</span></div>
+  <div id="home-content" style="display:none">
+    <div class="sec-title">Quadros</div>
+    <div class="boards-grid" id="boards-grid"></div>
+  </div>
+</div>
+
+<div id="screen-board" style="display:none;padding:12px 12px 0">
+  <div class="board-hdr">
+    <div class="board-title-txt" id="board-title">–</div>
+    <div class="board-hdr-right">
+      <div class="stats">
+        <div class="stat"><div class="stat-n" id="s-total">0</div><div class="stat-l">Total</div></div>
+        <div class="stat"><div class="stat-n" id="s-done" style="color:#5dcaa5">0</div><div class="stat-l">Prontos</div></div>
+      </div>
+      <div class="sync"><span class="sdot" id="sdot"></span><span id="slbl">–</span></div>
+      <button class="add-task-btn" onclick="openTaskModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        Tarefa
+      </button>
+    </div>
+  </div>
+  <div class="progress-wrap">
+    <div class="progress-label"><span>Progresso</span><span id="ppct">0%</span></div>
+    <div class="progress-bg"><div class="progress-bar" id="pbar" style="width:0%"></div></div>
+  </div>
+  <div class="cols-wrap" id="board-cols"></div>
+</div>
+
+<div class="screen" id="screen-team">
+  <div class="sec-title">Equipe</div>
+  <div class="team-list" id="team-list"></div>
+  <button class="add-btn-outline" onclick="openMemberModal()">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Adicionar membro
+  </button>
+</div>
+
+<div class="screen" id="screen-notifs">
+  <div class="sec-title">Notificações</div>
+  <div class="notif-card">
+    <div class="notif-card-title">Alertas de status</div>
+    <div class="notif-card-sub" id="notif-sub">Ative para receber alertas quando tarefas mudarem de status.</div>
+    <div class="toggle-row">
+      <span style="font-size:12px;color:var(--text2)" id="notif-status-lbl">Desativado</span>
+      <button class="toggle-sw" id="notif-toggle" onclick="toggleNotifs()"><div class="toggle-knob"></div></button>
+    </div>
+    <div class="pwa-tip" id="pwa-tip">
+      <strong>📱 No celular:</strong><br>
+      <b>Android:</b> Abra este app no Chrome → menu ⋮ → "Adicionar à tela inicial". Após instalar, as notificações funcionam nativamente.<br><br>
+      <b>iPhone (iOS 16.4+):</b> Abra no Safari → botão Compartilhar → "Adicionar à Tela de Início". Depois ative notificações normalmente.
+    </div>
+  </div>
+  <div class="sec-title" style="margin-top:4px">Histórico</div>
+  <div class="notif-list" id="notif-list"></div>
+</div>
+
+<!-- BOTTOM NAV -->
+<div class="bnav">
+  <button class="bnav-item active" id="bnav-boards" onclick="goTab('boards')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>Quadros
+  </button>
+  <button class="bnav-item" id="bnav-team" onclick="goTab('team')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Equipe
+  </button>
+  <button class="bnav-item" id="bnav-notifs" onclick="goTab('notifs')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>Alertas
+  </button>
+</div>
+
+<!-- MODALS -->
+<div class="overlay" id="modal-board" onclick="if(event.target===this)closeBoardModal()">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <h3>Novo quadro</h3>
+    <div class="field"><label>Nome</label><input id="nb-title" placeholder="Ex: Semana 23 — Produção"/></div>
+    <div class="field"><label>Cor</label><div class="cpick" id="bcolor-pick"></div></div>
+    <div class="mbtns"><button class="m-cancel" onclick="closeBoardModal()">Cancelar</button><button class="m-add" onclick="createBoard()">Criar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="modal-task" onclick="if(event.target===this)closeTaskModal()">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <h3>Nova tarefa</h3>
+    <div class="field"><label>Título / Cliente</label><input id="f-title" placeholder="Ex: Lona Empresa X — 3x2m"/></div>
+    <div class="field"><label>Responsável</label><select id="f-resp"></select></div>
+    <div class="field"><label>Prioridade</label><select id="f-prio"><option value="alta">Alta</option><option value="media" selected>Média</option><option value="baixa">Baixa</option></select></div>
+    <div class="field"><label>Tag</label><select id="f-tag"><option>Lona</option><option>Banner</option><option>Adesivo</option><option>Backlight</option><option>Placa</option></select></div>
+    <div class="mbtns"><button class="m-cancel" onclick="closeTaskModal()">Cancelar</button><button class="m-add" onclick="addTask()">Adicionar</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="modal-member" onclick="if(event.target===this)closeMemberModal()">
+  <div class="modal">
+    <div class="mhandle"></div>
+    <h3>Novo membro</h3>
+    <div class="field"><label>Nome</label><input id="m-name" placeholder="Ex: João Silva"/></div>
+    <div class="field"><label>Função</label><select id="m-role"><option>Impressão</option><option>Acabamento</option><option>Atendimento</option><option>Design</option><option>Entrega</option></select></div>
+    <div class="field"><label>Cor</label><div class="cpick" id="mcolor-pick"></div></div>
+    <div class="mbtns"><button class="m-cancel" onclick="closeMemberModal()">Cancelar</button><button class="m-add" onclick="addMember()">Adicionar</button></div>
+  </div>
+</div>
+
+<!-- IMAGE VIEWER -->
+<div class="img-overlay" id="img-overlay" onclick="if(event.target===this||event.target.id==='img-overlay')closeImgOverlay()">
+  <img id="img-full" src="" alt="" onclick="event.stopPropagation()"/>
+  <div class="img-toolbar" onclick="event.stopPropagation()">
+    <button class="img-tool-btn" onclick="copyImg()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+      Copiar imagem
+    </button>
+    <button class="img-tool-btn" onclick="downloadImg()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7,10 12,15 17,10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Download
+    </button>
+    <button class="img-tool-btn" onclick="closeImgOverlay()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      Fechar
+    </button>
+  </div>
+  <div class="copy-hint">Ctrl+C para copiar · Esc para fechar</div>
+</div>
+
+<input type="file" id="file-input" accept="image/*" onchange="handleFile(event)"/>
+<div class="toast" id="toast"></div>
+
+<script>
+const BCOLORS=['#3c3489','#185fa5','#0f6e56','#854f0b','#993c1d','#72243e','#444441','#a32d2d']
+const MCOLORS=['#3c3489','#085041','#712b13','#72243e','#0c447c','#854f0b','#3b6d11','#a32d2d']
+const COLS=[{cls:'c0',dot:'d0',label:'A FAZER',idx:0},{cls:'c1',dot:'d1',label:'EM ANDAMENTO',idx:1},{cls:'c2',dot:'d2',label:'ACABAMENTO',idx:2},{cls:'c3',dot:'d3',label:'CONCLUÍDO',idx:3}]
+const CNAMES=['A Fazer','Em Andamento','Acabamento','Concluído']
+const CDOTS=['#6c5ce7','#378add','#ef9f27','#1d9e75']
+const ini=n=>(n||'?').split(' ').map(x=>x[0]).join('').substring(0,2).toUpperCase()
+const lighten=h=>'#'+h.replace(/^#/,'').match(/.{2}/g).map(c=>Math.min(255,parseInt(c,16)+130).toString(16).padStart(2,'0')).join('')
+
+let db,boards=[],tasks=[],members=[],notifLog=[],currentBoardId=null,tasksUnsub=null,uploadId=null,viewImgSrc=null
+let selBC='#3c3489',selMC='#3c3489',notifsOn=false,unread=0
+
+const toast=msg=>{const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2500)}
+const setSync=(v,e)=>{const d=document.getElementById('sdot'),l=document.getElementById('slbl');d.className='sdot'+(e?' e':v?' s':'');l.textContent=e?'Erro':v?'Salvando...':'Ao vivo'}
+
+// KEYBOARD SHORTCUTS
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeImgOverlay()
+  if((e.ctrlKey||e.metaKey)&&e.key==='c'&&viewImgSrc){e.preventDefault();copyImg()}
+})
+
+// IMAGE OVERLAY
+function openImgOverlay(src){viewImgSrc=src;document.getElementById('img-full').src=src;document.getElementById('img-overlay').classList.add('open')}
+function closeImgOverlay(){viewImgSrc=null;document.getElementById('img-overlay').classList.remove('open')}
+async function copyImg(){
+  if(!viewImgSrc){toast('Nenhuma imagem');return}
+  try{
+    const res=await fetch(viewImgSrc)
+    const blob=await res.blob()
+    await navigator.clipboard.write([new ClipboardItem({'image/png':blob})])
+    toast('✓ Imagem copiada!')
+  }catch(e){
+    try{
+      const c=document.createElement('canvas'),img=document.getElementById('img-full')
+      c.width=img.naturalWidth;c.height=img.naturalHeight
+      c.getContext('2d').drawImage(img,0,0)
+      c.toBlob(async b=>{try{await navigator.clipboard.write([new ClipboardItem({'image/png':b})]);toast('✓ Imagem copiada!')}catch{toast('Use Ctrl+C ou clique com botão direito')}})
+    }catch{toast('Use Ctrl+C ou botão direito → Copiar imagem')}
+  }
+}
+function downloadImg(){
+  if(!viewImgSrc)return
+  const a=document.createElement('a');a.href=viewImgSrc;a.download='goprint_'+Date.now()+'.jpg';a.click()
+  toast('Download iniciado')
+}
+
+// TABS
+function goTab(tab){
+  ;['boards','team','notifs'].forEach(t=>{
+    const bi=document.getElementById('bnav-'+t),ti=document.getElementById('tnav-'+t),s=document.getElementById('screen-'+t)
+    if(bi)bi.className='bnav-item'+(t===tab?' active':'')
+    if(ti)ti.className='tnav-item'+(t===tab?' active':'')
+    if(s)s.className='screen'+(t===tab?' active':'')
+  })
+  document.getElementById('screen-board').style.display='none'
+  document.getElementById('back-btn').style.display='none'
+  if(tab==='notifs'){unread=0;document.getElementById('notif-badge').className='badge-dot'}
+}
+function openBoard(id,name){
+  currentBoardId=id
+  document.getElementById('board-title').textContent=name
+  ;['boards','team','notifs'].forEach(t=>{
+    const s=document.getElementById('screen-'+t),bi=document.getElementById('bnav-'+t),ti=document.getElementById('tnav-'+t)
+    if(s)s.className='screen';if(bi)bi.className='bnav-item';if(ti)ti.className='tnav-item'
+  })
+  document.getElementById('screen-board').style.display='block'
+  document.getElementById('back-btn').style.display='flex'
+  setSync(true)
+  if(tasksUnsub){tasksUnsub();tasksUnsub=null}
+  tasksUnsub=db.collection('tasks').where('boardId','==',id).onSnapshot(snap=>{
+    tasks=snap.docs.map(d=>({id:d.id,...d.data()}))
+    setSync(false);renderBoard()
+  },()=>setSync(false,true))
+}
+function goHome(){if(tasksUnsub){tasksUnsub();tasksUnsub=null}currentBoardId=null;tasks=[];document.getElementById('screen-board').style.display='none';goTab('boards')}
+
+// FIREBASE
+function initFirebase(){
+  try{
+    const cfg={apiKey:"AIzaSyCX_fgv9TRu057v0-giUreOqbcXe1Eec3I",authDomain:"statusdeprodu.firebaseapp.com",projectId:"statusdeprodu",storageBucket:"statusdeprodu.firebasestorage.app",messagingSenderId:"896038072942",appId:"1:896038072942:web:fd95b59ad036772227ac7f"}
+    if(!firebase.apps.length)firebase.initializeApp(cfg)
+    db=firebase.firestore()
+    loadBoards();loadMembers()
+  }catch(e){document.getElementById('home-loader').innerHTML=`<div class="err">Erro: ${e.message}</div>`}
+}
+
+// BOARDS
+function loadBoards(){
+  db.collection('boards').onSnapshot(snap=>{
+    boards=snap.docs.map(d=>({id:d.id,...d.data()}))
+    document.getElementById('home-loader').style.display='none'
+    document.getElementById('home-content').style.display='block'
+    renderHome()
+  },err=>{document.getElementById('home-loader').innerHTML=`<div class="err">Erro: ${err.message}</div>`})
+}
+
+async function getBoardPendingCount(boardId){
+  try{
+    const s=await db.collection('tasks').where('boardId','==',boardId).where('col','==',0).get()
+    return s.size
+  }catch{return 0}
+}
+
+async function renderHome(){
+  const items=await Promise.all(boards.map(async b=>{
+    const pending=await getBoardPendingCount(b.id)
+    return{...b,pending}
+  }))
+  document.getElementById('boards-grid').innerHTML=
+    items.map(b=>`<div class="board-card" style="background:${b.color||'#3c3489'}" onclick="openBoard('${b.id}','${(b.name||'').replace(/'/g,"\\'")}')">
+      <div class="board-badge${b.pending>0?' show':''}">${b.pending} pendente${b.pending>1?'s':''}</div>
+      <div class="board-card-name">${b.name}</div>
+      <button class="board-del" onclick="event.stopPropagation();delBoard('${b.id}')">✕</button>
+    </div>`).join('')+
+    `<div class="board-add" onclick="openBoardModal()">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>Criar quadro</span>
+    </div>`
+}
+
+function initCpick(cid,colors,sel,fn){
+  document.getElementById(cid).innerHTML=colors.map(c=>`<div class="copt${c===sel?' sel':''}" style="background:${c}" onclick="${fn}('${c}')"></div>`).join('')
+}
+function selBC2(c){selBC=c;initCpick('bcolor-pick',BCOLORS,selBC,'selBC2')}
+function selMC2(c){selMC=c;initCpick('mcolor-pick',MCOLORS,selMC,'selMC2')}
+
+function openBoardModal(){initCpick('bcolor-pick',BCOLORS,selBC,'selBC2');document.getElementById('nb-title').value='';document.getElementById('modal-board').classList.add('open')}
+function closeBoardModal(){document.getElementById('modal-board').classList.remove('open')}
+async function createBoard(){
+  const name=document.getElementById('nb-title').value.trim();if(!name)return
+  try{await db.collection('boards').add({name,color:selBC,createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeBoardModal();toast('Quadro criado!')}
+  catch(e){toast('Erro: '+e.message)}
+}
+async function delBoard(id){
+  if(!confirm('Excluir este quadro e todas as tarefas?'))return
+  try{
+    await db.collection('boards').doc(id).delete()
+    const s=await db.collection('tasks').where('boardId','==',id).get()
+    await Promise.all(s.docs.map(d=>d.ref.delete()))
+    toast('Excluído')
+  }catch(e){toast('Erro')}
+}
+
+// BOARD RENDER
+function renderBoard(){
+  document.getElementById('board-cols').innerHTML=COLS.map(c=>{
+    const cards=tasks.filter(t=>t.col===c.idx)
+    return`<div class="col ${c.cls}">
+      <div class="col-head">
+        <div style="display:flex;align-items:center"><span class="cdot ${c.dot}"></span><span class="col-name">${c.label}</span></div>
+        <span class="cnt">${cards.length}</span>
+      </div>
+      <div class="col-body">
+        ${!cards.length?'<div class="empty">Sem pedidos</div>':cards.map(t=>`
+        <div class="card prio-${t.prio||'media'}">
+          <div class="pbar"></div>
+          <div class="card-title">${t.title}</div>
+          <div class="thumb" onclick="${t.img?`openImgOverlay('${t.id}')`:``}">
+            ${t.img
+              ?`<img src="${t.img}"/><div class="thumb-upload-btn" onclick="event.stopPropagation();trigUp('${t.id}')"><span>Trocar print</span></div>`
+              :`<div class="thumb-empty">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21,15 16,10 5,21"/></svg>
+                  <span>Sem print</span>
+                </div>
+                <div class="thumb-upload-btn" onclick="event.stopPropagation();trigUp('${t.id}')"><span>Anexar print</span></div>`
+            }
+          </div>
+          <div class="card-meta">
+            <span class="bprio">${(t.prio||'media').toUpperCase()}</span>
+            <span class="btag">${t.tag||''}</span>
+            <div class="av" style="background:${getMC(t.resp)};color:${lighten(getMC(t.resp))}">${ini(t.resp)}</div>
+          </div>
+          <div class="card-acts">
+            <button class="ca ca-print" title="Anexar print" onclick="trigUp('${t.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21,15 16,10 5,21"/></svg>
+              Print
+            </button>
+            ${t.col>0?`<button class="ca ca-back" title="Voltar etapa" onclick="mv('${t.id}',-1)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15,18 9,12 15,6"/></svg>
+              Voltar
+            </button>`:''}
+            ${t.col<3?`<button class="ca ca-fwd" title="Avançar etapa" onclick="mv('${t.id}',1)">
+              Avançar
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9,18 15,12 9,6"/></svg>
+            </button>`:''}
+            <button class="ca ca-del" title="Excluir" onclick="rm('${t.id}')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/><path d="M10,11v6M14,11v6"/><path d="M9,6V4h6v2"/></svg>
+            </button>
+          </div>
+        </div>`).join('')}
+      </div>
+    </div>`
+  }).join('')
+  const done=tasks.filter(t=>t.col===3).length,total=tasks.length,pct=total?Math.round(done/total*100):0
+  document.getElementById('s-total').textContent=total
+  document.getElementById('s-done').textContent=done
+  document.getElementById('ppct').textContent=pct+'%'
+  document.getElementById('pbar').style.width=pct+'%'
+}
+
+// open img by task id
+function openImgOverlay(id){const t=tasks.find(x=>x.id===id);if(t?.img)openImgOverlay2(t.img)}
+function openImgOverlay2(src){viewImgSrc=src;document.getElementById('img-full').src=src;document.getElementById('img-overlay').classList.add('open')}
+
+async function mv(id,dir){
+  const t=tasks.find(x=>x.id===id);if(!t)return
+  const nc=Math.max(0,Math.min(3,t.col+dir)),oc=t.col
+  setSync(true)
+  try{await db.collection('tasks').doc(id).update({col:nc});if(nc!==oc)pushNotif(t.title,t.resp,nc)}catch(e){setSync(false,true)}
+}
+async function rm(id){setSync(true);try{await db.collection('tasks').doc(id).delete()}catch(e){setSync(false,true)}}
+
+function openTaskModal(){
+  document.getElementById('f-title').value=''
+  const s=document.getElementById('f-resp')
+  s.innerHTML=members.length?members.map(m=>`<option>${m.name} — ${m.role}</option>`).join(''):'<option>Sem membros</option>'
+  document.getElementById('modal-task').classList.add('open')
+}
+function closeTaskModal(){document.getElementById('modal-task').classList.remove('open')}
+async function addTask(){
+  const title=document.getElementById('f-title').value.trim();if(!title)return
+  const resp=document.getElementById('f-resp').value.split(' — ')[0]
+  setSync(true)
+  try{
+    await db.collection('tasks').add({boardId:currentBoardId,title,resp,prio:document.getElementById('f-prio').value,tag:document.getElementById('f-tag').value,col:0,img:null,createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+    closeTaskModal();toast('Tarefa adicionada!');pushNotif(title,resp,0)
+  }catch(e){setSync(false,true);toast('Erro: '+e.message)}
+}
+
+function trigUp(id){uploadId=id;document.getElementById('file-input').value='';document.getElementById('file-input').click()}
+function handleFile(e){
+  const file=e.target.files[0];if(!file)return
+  const reader=new FileReader()
+  reader.onload=ev=>{
+    const img=new Image()
+    img.onload=async()=>{
+      const canvas=document.createElement('canvas')
+      const MAX=800;let w=img.width,h=img.height
+      if(w>MAX){h=Math.round(h*MAX/w);w=MAX}
+      canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(img,0,0,w,h)
+      const comp=canvas.toDataURL('image/jpeg',.78)
+      setSync(true)
+      try{await db.collection('tasks').doc(uploadId).update({img:comp});toast('Print anexado!')}
+      catch(e){setSync(false,true);toast('Imagem muito grande, reduza o tamanho')}
+    }
+    img.src=ev.target.result
+  }
+  reader.readAsDataURL(file)
+}
+
+// TEAM
+function loadMembers(){
+  db.collection('members').orderBy('createdAt').onSnapshot(snap=>{members=snap.docs.map(d=>({id:d.id,...d.data()}));renderTeam()})
+}
+function getMC(name){const m=members.find(x=>x.name===name||name?.startsWith(x.name));return m?.color||'#3c3489'}
+function renderTeam(){
+  document.getElementById('team-list').innerHTML=members.length
+    ?members.map(m=>`<div class="member-card">
+      <div class="member-av" style="background:${m.color};color:${lighten(m.color)}">${ini(m.name)}</div>
+      <div class="member-info"><div class="member-name">${m.name}</div><div class="member-role">${m.role}</div></div>
+      <button class="member-del" onclick="delMember('${m.id}')">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3,6 5,6 21,6"/><path d="M19,6l-1,14H6L5,6"/></svg>
+      </button>
+    </div>`).join('')
+    :'<div style="text-align:center;padding:24px;font-size:12px;color:var(--text3)">Nenhum membro cadastrado</div>'
+}
+function openMemberModal(){initCpick('mcolor-pick',MCOLORS,selMC,'selMC2');document.getElementById('m-name').value='';document.getElementById('modal-member').classList.add('open')}
+function closeMemberModal(){document.getElementById('modal-member').classList.remove('open')}
+async function addMember(){
+  const name=document.getElementById('m-name').value.trim();if(!name)return
+  try{await db.collection('members').add({name,role:document.getElementById('m-role').value,color:selMC,createdAt:firebase.firestore.FieldValue.serverTimestamp()});closeMemberModal();toast('Membro adicionado!')}
+  catch(e){toast('Erro: '+e.message)}
+}
+async function delMember(id){try{await db.collection('members').doc(id).delete();toast('Removido')}catch(e){toast('Erro')}}
+
+// NOTIFICATIONS
+function toggleNotifs(){
+  if(!notifsOn){
+    if(!('Notification' in window)){toast('Notificações não suportadas. Instale como app.');document.getElementById('pwa-tip').classList.add('show');return}
+    Notification.requestPermission().then(p=>{
+      if(p==='granted'){
+        notifsOn=true
+        document.getElementById('notif-toggle').classList.add('on')
+        document.getElementById('notif-status-lbl').textContent='Ativado'
+        document.getElementById('notif-sub').textContent='Você será notificado a cada mudança de status.'
+        document.getElementById('pwa-tip').classList.add('show')
+        toast('Notificações ativadas!')
+      }else{
+        document.getElementById('pwa-tip').classList.add('show')
+        toast('Permissão negada — veja as instruções abaixo')
+      }
+    })
+  }else{
+    notifsOn=false
+    document.getElementById('notif-toggle').classList.remove('on')
+    document.getElementById('notif-status-lbl').textContent='Desativado'
+    document.getElementById('notif-sub').textContent='Ative para receber alertas quando tarefas mudarem de status.'
+    toast('Notificações desativadas')
+  }
+}
+
+function pushNotif(title,resp,colIdx){
+  const col=CNAMES[colIdx],color=CDOTS[colIdx]
+  const entry={text:`"${title}" → ${col}`,sub:`Responsável: ${resp||'–'}`,color,time:new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}
+  notifLog.unshift(entry);if(notifLog.length>50)notifLog.pop()
+  unread++;document.getElementById('notif-badge').className='badge-dot show'
+  renderNotifLog()
+  if(notifsOn&&Notification.permission==='granted'){
+    try{new Notification('Go Print',{body:`"${title}"\n→ ${col}\nResponsável: ${resp||'–'}`,tag:'goprint-'+Date.now()})}catch(e){}
+  }
+}
+function renderNotifLog(){
+  document.getElementById('notif-list').innerHTML=notifLog.length
+    ?notifLog.map(n=>`<div class="notif-item"><div class="ndot" style="background:${n.color}"></div><div><div class="ntext">${n.text}</div><div class="ntime">${n.sub} · ${n.time}</div></div></div>`).join('')
+    :'<div class="no-notifs">Nenhuma notificação ainda</div>'
+}
+
+window.addEventListener('load',()=>{
+  if(typeof firebase==='undefined'){document.getElementById('home-loader').innerHTML='<div class="err">Firebase não carregou. Verifique a conexão.</div>';return}
+  initFirebase();renderNotifLog()
+  // override img overlay open function to fix id collision
+  window.openImgOverlay=function(id){const t=tasks.find(x=>x.id===id);if(t?.img)openImgOverlay2(t.img)}
+})
+</script>
+</body></html>
